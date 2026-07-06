@@ -1,0 +1,108 @@
+/* =========================================================================
+   tasks.js
+   CRUD de atividades: abertura/fechamento do modal, criação, edição e
+   exclusão.
+   Depende de: utils.js, storage.js, dom.js, images.js, board.js (render).
+   ========================================================================= */
+"use strict";
+
+function openModal(taskId, presetStatus){
+  state.editingId = taskId || null;
+  var t = taskId ? state.tasks.find(function(x){return x.id===taskId;}) : null;
+
+  els.fStatus.innerHTML = "";
+  STATUSES.forEach(function(s){
+    var opt = document.createElement("option");
+    opt.value = s.key; opt.textContent = s.label;
+    els.fStatus.appendChild(opt);
+  });
+
+  if(t){
+    els.modalTitle.textContent = "Editar atividade";
+    els.fTitle.value = t.title;
+    els.fDesc.value = t.description || "";
+    els.fPriority.value = t.priority;
+    els.fDue.value = t.dueDate || "";
+    els.fType.value = t.activityType || "";
+    els.fStatus.value = t.status;
+    els.btnDelete.style.display = "inline-flex";
+    els.fImageInput.value = "";
+    if(t.image){
+      state.currentImage = { dataUrl: t.image, width: t.imageWidth, height: t.imageHeight };
+      showImagePreview(t.image);
+    } else {
+      state.currentImage = null;
+      hideImagePreview();
+    }
+  } else {
+    els.modalTitle.textContent = "Nova atividade";
+    els.form.reset();
+    els.fPriority.value = "media";
+    els.fStatus.value = presetStatus || "nao-iniciada";
+    els.btnDelete.style.display = "none";
+    els.fImageInput.value = "";
+    state.currentImage = null;
+    hideImagePreview();
+  }
+  els.overlay.classList.add("open");
+  setTimeout(function(){ els.fTitle.focus(); }, 50);
+}
+
+function closeModal(){
+  els.overlay.classList.remove("open");
+  state.editingId = null;
+  state.currentImage = null;
+}
+
+els.form.addEventListener("submit", function(e){
+  e.preventDefault();
+  var title = els.fTitle.value.trim();
+  if(!title){ els.fTitle.focus(); return; }
+
+  if(state.editingId){
+    var t = state.tasks.find(function(x){return x.id===state.editingId;});
+    t.title = title;
+    t.description = els.fDesc.value.trim();
+    t.priority = els.fPriority.value;
+    t.dueDate = els.fDue.value;
+    t.activityType = els.fType.value.trim();
+    t.image = state.currentImage ? state.currentImage.dataUrl : null;
+    t.imageWidth = state.currentImage ? state.currentImage.width : null;
+    t.imageHeight = state.currentImage ? state.currentImage.height : null;
+    applyStatus(t, els.fStatus.value);
+    showToast("Atividade atualizada.");
+  } else {
+    var newTask = {
+      id: uid(), title: title, description: els.fDesc.value.trim(),
+      priority: els.fPriority.value, status: "nao-iniciada",
+      dueDate: els.fDue.value, activityType: els.fType.value.trim(),
+      createdAt: Date.now(), completedAt: null, order: Date.now(),
+      image: state.currentImage ? state.currentImage.dataUrl : null,
+      imageWidth: state.currentImage ? state.currentImage.width : null,
+      imageHeight: state.currentImage ? state.currentImage.height : null
+    };
+    applyStatus(newTask, els.fStatus.value);
+    state.tasks.push(newTask);
+    showToast("Atividade criada.");
+  }
+  save(); render(); closeModal();
+});
+
+els.btnCancel.addEventListener("click", closeModal);
+els.overlay.addEventListener("click", function(e){ if(e.target === els.overlay) closeModal(); });
+
+els.btnDelete.addEventListener("click", function(){
+  if(state.editingId){ requestDelete(state.editingId); closeModal(); }
+});
+
+function requestDelete(id){
+  var t = state.tasks.find(function(x){return x.id===id;});
+  if(!t) return;
+  if(confirm('Excluir a atividade "' + t.title + '"? Esta ação não pode ser desfeita.')){
+    state.tasks = state.tasks.filter(function(x){ return x.id !== id; });
+    save(); render();
+    showToast("Atividade excluída.");
+  }
+}
+
+els.btnNew.addEventListener("click", function(){ openModal(null, null); });

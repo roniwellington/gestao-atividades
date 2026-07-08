@@ -1,18 +1,14 @@
 /* =========================================================================
-   utils.js
-   Constantes globais, funções puras de formatação/analytics e o loader
-   resiliente das bibliotecas externas (Chart.js / jsPDF / jspdf-autotable).
-   Não depende de nenhum outro arquivo do projeto.
+   utils.js  (COMPARTILHADO entre Painel Diário e Planejador Semanal)
+   Constantes comuns às duas páginas, funções puras de formatação/analytics
+   e o loader resiliente das bibliotecas externas (Chart.js / jsPDF /
+   jspdf-autotable).
+   Depende de: nenhum outro arquivo do projeto.
+   Não contém nada específico de página — o que muda entre o Painel Diário
+   e o Planejador Semanal fica em js/config-*.js (COLUMNS, STORAGE_KEY,
+   APP_META, seedData), carregado ANTES deste arquivo.
    ========================================================================= */
 "use strict";
-
-var STATUSES = [
-  {key:"nao-iniciada", label:"Não Iniciada", color:"var(--st-nao)", hex:"#7C8798"},
-  {key:"andamento",    label:"Em Andamento",  color:"var(--st-andamento)", hex:"#F2B84B"},
-  {key:"pausa",        label:"Em Pausa",      color:"var(--st-pausa)", hex:"#B98AE0"},
-  {key:"concluida",    label:"Concluída",     color:"var(--st-concluida)", hex:"#4DD6C0"},
-  {key:"cancelada",    label:"Cancelada",     color:"var(--st-cancelada)", hex:"#E0607A"}
-];
 
 var PRIORITY_LABEL = {baixa:"Baixa", media:"Média", alta:"Alta"};
 

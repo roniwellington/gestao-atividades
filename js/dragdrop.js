@@ -1,9 +1,10 @@
 /* =========================================================================
-   dragdrop.js
+   dragdrop.js  (COMPARTILHADO)
    Arrastar e soltar entre colunas, baseado em Pointer Events (funciona com
-   mouse e toque). Move o card real seguindo o ponteiro e usa um placeholder
-   para indicar o ponto de inserção.
-   Depende de: storage.js (state, applyStatus, save), board.js (render).
+   mouse e toque). Move o card real seguindo o ponteiro e usa um
+   placeholder para indicar o ponto de inserção. Não conhece o significado
+   das colunas — apenas lê o atributo "data-column".
+   Depende de: storage.js (state, setTaskColumn, save), board.js (render).
    ========================================================================= */
 "use strict";
 
@@ -83,13 +84,13 @@ function onCardPointerUp(){
   if(!drag.card) return;
   if(drag.active && drag.placeholder){
     var targetList = drag.placeholder.parentNode;
-    var targetStatus = targetList.getAttribute("data-status");
+    var targetColumn = targetList.getAttribute("data-column");
     var siblings = Array.prototype.slice.call(targetList.children);
     var idx = siblings.indexOf(drag.placeholder);
 
     var t = state.tasks.find(function(x){ return x.id === drag.id; });
     if(t){
-      applyStatus(t, targetStatus);
+      setTaskColumn(t, targetColumn);
       var base = Date.now();
       t.order = base - (siblings.length - idx);
       save();
@@ -105,10 +106,10 @@ function onCardPointerUp(){
   render();
 }
 
-function moveTask(id, newStatus, newOrder){
+function moveTask(id, newColumn, newOrder){
   var t = state.tasks.find(function(x){return x.id===id;});
   if(!t) return;
-  applyStatus(t, newStatus);
+  setTaskColumn(t, newColumn);
   t.order = (newOrder === null || newOrder === undefined) ? Date.now() : newOrder;
   save(); render();
 }

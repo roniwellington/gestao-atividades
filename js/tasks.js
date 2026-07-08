@@ -1,20 +1,22 @@
 /* =========================================================================
-   tasks.js
+   tasks.js  (COMPARTILHADO)
    CRUD de atividades: abertura/fechamento do modal, criação, edição e
-   exclusão.
-   Depende de: utils.js, storage.js, dom.js, images.js, board.js (render).
+   exclusão. O rótulo do campo de coluna ("Status" ou "Dia da semana") é
+   texto estático de cada página — aqui só lidamos com a chave genérica.
+   Depende de: utils.js, storage.js, dom.js, images.js, board.js (render),
+   config-*.js (COLUMNS, APP_META).
    ========================================================================= */
 "use strict";
 
-function openModal(taskId, presetStatus){
+function openModal(taskId, presetColumn){
   state.editingId = taskId || null;
   var t = taskId ? state.tasks.find(function(x){return x.id===taskId;}) : null;
 
-  els.fStatus.innerHTML = "";
-  STATUSES.forEach(function(s){
+  els.fColumn.innerHTML = "";
+  COLUMNS.forEach(function(col){
     var opt = document.createElement("option");
-    opt.value = s.key; opt.textContent = s.label;
-    els.fStatus.appendChild(opt);
+    opt.value = col.key; opt.textContent = col.label;
+    els.fColumn.appendChild(opt);
   });
 
   if(t){
@@ -24,7 +26,7 @@ function openModal(taskId, presetStatus){
     els.fPriority.value = t.priority;
     els.fDue.value = t.dueDate || "";
     els.fType.value = t.activityType || "";
-    els.fStatus.value = t.status;
+    els.fColumn.value = t.column;
     els.btnDelete.style.display = "inline-flex";
     els.fImageInput.value = "";
     if(t.image){
@@ -38,7 +40,7 @@ function openModal(taskId, presetStatus){
     els.modalTitle.textContent = "Nova atividade";
     els.form.reset();
     els.fPriority.value = "media";
-    els.fStatus.value = presetStatus || "nao-iniciada";
+    els.fColumn.value = presetColumn || APP_META.defaultColumnKey;
     els.btnDelete.style.display = "none";
     els.fImageInput.value = "";
     state.currentImage = null;
@@ -69,19 +71,19 @@ els.form.addEventListener("submit", function(e){
     t.image = state.currentImage ? state.currentImage.dataUrl : null;
     t.imageWidth = state.currentImage ? state.currentImage.width : null;
     t.imageHeight = state.currentImage ? state.currentImage.height : null;
-    applyStatus(t, els.fStatus.value);
+    setTaskColumn(t, els.fColumn.value);
     showToast("Atividade atualizada.");
   } else {
     var newTask = {
       id: uid(), title: title, description: els.fDesc.value.trim(),
-      priority: els.fPriority.value, status: "nao-iniciada",
+      priority: els.fPriority.value, column: APP_META.defaultColumnKey,
       dueDate: els.fDue.value, activityType: els.fType.value.trim(),
       createdAt: Date.now(), completedAt: null, order: Date.now(),
       image: state.currentImage ? state.currentImage.dataUrl : null,
       imageWidth: state.currentImage ? state.currentImage.width : null,
       imageHeight: state.currentImage ? state.currentImage.height : null
     };
-    applyStatus(newTask, els.fStatus.value);
+    setTaskColumn(newTask, els.fColumn.value);
     state.tasks.push(newTask);
     showToast("Atividade criada.");
   }

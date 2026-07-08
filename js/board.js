@@ -1,8 +1,10 @@
 /* =========================================================================
-   board.js
+   board.js  (COMPARTILHADO)
    Renderização do quadro kanban: filtros, colunas, cards e a barra de
-   panorama do dia.
-   Depende de: utils.js, storage.js, dom.js.
+   panorama. Opera inteiramente sobre a constante COLUMNS e o campo
+   genérico t.column — não sabe (nem precisa saber) se cada página
+   representa status de atividade ou dias da semana.
+   Depende de: utils.js, storage.js, dom.js, config-*.js (COLUMNS, APP_META).
    ========================================================================= */
 "use strict";
 
@@ -34,23 +36,23 @@ function render(){
   els.board.innerHTML = "";
   var filtered = getFilteredTasks();
 
-  STATUSES.forEach(function(st){
-    var col = document.createElement("section");
-    col.className = "column";
-    col.setAttribute("data-status", st.key);
+  COLUMNS.forEach(function(col){
+    var section = document.createElement("section");
+    section.className = "column";
+    section.setAttribute("data-column", col.key);
 
     var head = document.createElement("div");
     head.className = "column-head";
     head.innerHTML =
-      '<div class="name"><i style="background:'+st.hex+'"></i>'+st.label+'</div>' +
-      '<div class="count">'+ filtered.filter(function(t){return t.status===st.key;}).length +'</div>';
-    col.appendChild(head);
+      '<div class="name"><i style="background:'+col.hex+'"></i>'+col.label+'</div>' +
+      '<div class="count">'+ filtered.filter(function(t){return t.column===col.key;}).length +'</div>';
+    section.appendChild(head);
 
     var list = document.createElement("div");
     list.className = "column-list";
-    list.setAttribute("data-status", st.key);
+    list.setAttribute("data-column", col.key);
 
-    var colTasks = filtered.filter(function(t){ return t.status === st.key; })
+    var colTasks = filtered.filter(function(t){ return t.column === col.key; })
                             .sort(function(a,b){ return (a.order||0) - (b.order||0); });
 
     if(colTasks.length === 0){
@@ -61,16 +63,16 @@ function render(){
     } else {
       colTasks.forEach(function(t){ list.appendChild(buildCard(t)); });
     }
-    col.appendChild(list);
+    section.appendChild(list);
 
     var addBtn = document.createElement("button");
     addBtn.className = "column-add";
     addBtn.type = "button";
     addBtn.textContent = "+ adicionar aqui";
-    addBtn.addEventListener("click", function(){ openModal(null, st.key); });
-    col.appendChild(addBtn);
+    addBtn.addEventListener("click", function(){ openModal(null, col.key); });
+    section.appendChild(addBtn);
 
-    els.board.appendChild(col);
+    els.board.appendChild(section);
   });
 
   renderPulse();
@@ -137,11 +139,11 @@ function buildCard(t){
 
   var select = document.createElement("select");
   select.className = "status-select";
-  select.setAttribute("aria-label", "Mover atividade para outro status");
-  STATUSES.forEach(function(s){
+  select.setAttribute("aria-label", "Mover atividade para outra coluna");
+  COLUMNS.forEach(function(col){
     var opt = document.createElement("option");
-    opt.value = s.key; opt.textContent = "Mover para: " + s.label;
-    if(s.key === t.status) opt.selected = true;
+    opt.value = col.key; opt.textContent = "Mover para: " + col.label;
+    if(col.key === t.column) opt.selected = true;
     select.appendChild(opt);
   });
   select.addEventListener("change", function(){
@@ -167,18 +169,18 @@ function renderPulse(){
   els.pulseTotal.textContent = total + (total === 1 ? " atividade" : " atividades");
   els.pulseBar.innerHTML = "";
   els.pulseLegend.innerHTML = "";
-  STATUSES.forEach(function(st){
-    var count = tasks.filter(function(t){ return t.status === st.key; }).length;
+  COLUMNS.forEach(function(col){
+    var count = tasks.filter(function(t){ return t.column === col.key; }).length;
     var pct = total ? (count/total*100) : 0;
     var seg = document.createElement("div");
     seg.className = "pulse-seg";
     seg.style.width = pct + "%";
-    seg.style.background = st.hex;
-    seg.title = st.label + ": " + count;
+    seg.style.background = col.hex;
+    seg.title = col.label + ": " + count;
     els.pulseBar.appendChild(seg);
 
     var legend = document.createElement("span");
-    legend.innerHTML = '<i style="background:'+st.hex+'"></i>'+st.label+' · '+count;
+    legend.innerHTML = '<i style="background:'+col.hex+'"></i>'+col.label+' · '+count;
     els.pulseLegend.appendChild(legend);
   });
 }

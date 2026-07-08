@@ -1,16 +1,23 @@
 /* =========================================================================
-   dom.js
+   dom.js  (COMPARTILHADO)
    Cache central de referências a elementos do DOM usadas por toda a
    aplicação, além do relógio do cabeçalho e do helper de toast.
+   Como as duas páginas usam os mesmos IDs de elemento (só o texto visível
+   muda, via HTML estático de cada página), este arquivo funciona
+   igualmente para as duas.
    Depende de: nenhum outro arquivo JS (só precisa do HTML já carregado).
    ========================================================================= */
 "use strict";
 
 var els = {
   board: document.getElementById("board"),
+  headerTitle: document.getElementById("headerTitle"),
+  navSwitchLink: document.getElementById("navSwitchLink"),
+  columnFieldLabel: document.getElementById("columnFieldLabel"),
   pulseBar: document.getElementById("pulseBar"),
   pulseLegend: document.getElementById("pulseLegend"),
   pulseTotal: document.getElementById("pulseTotal"),
+  pulseLabel: document.getElementById("pulseLabel"),
   overlay: document.getElementById("overlay"),
   form: document.getElementById("taskForm"),
   modalTitle: document.getElementById("modalTitle"),
@@ -18,7 +25,7 @@ var els = {
   fDesc: document.getElementById("fDesc"),
   fPriority: document.getElementById("fPriority"),
   fDue: document.getElementById("fDue"),
-  fStatus: document.getElementById("fStatus"),
+  fColumn: document.getElementById("fColumn"),
   fType: document.getElementById("fType"),
   typeList: document.getElementById("typeList"),
   typeFilter: document.getElementById("typeFilter"),

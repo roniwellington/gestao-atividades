@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planejador Semanal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<!-- Chart.js e jsPDF são carregados sob demanda (ver ensureChart/ensurePdfLibs em js/utils.js), com múltiplas fontes de CDN como fallback -->
+</head>
+<body>
+
+<header class="top">
+  <div class="top-row">
+    <div class="brand">
+      <h1 id="headerTitle">—</h1>
+      <div class="clock"><span class="dot"></span><span id="clockText">—</span></div>
+    </div>
+    <div class="toolbar">
+      <a class="btn ghost" id="navSwitchLink" href="#">↔</a>
+      <button class="btn primary" id="btnNew">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Nova atividade
+      </button>
+      <button class="btn" id="btnCSV">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z" opacity="0"/><path d="M12 3v13m0 0-4-4m4 4 4-4M4 20h16"/></svg>
+        Exportar CSV
+      </button>
+      <button class="btn" id="btnOpenReport">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>
+        Relatório
+      </button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <input type="text" id="searchInput" placeholder="Buscar por título ou descrição...">
+    <select id="priorityFilter">
+      <option value="">Todas as prioridades</option>
+      <option value="baixa">Baixa</option>
+      <option value="media">Média</option>
+      <option value="alta">Alta</option>
+    </select>
+    <select id="typeFilter">
+      <option value="">Todos os tipos</option>
+    </select>
+    <button class="btn ghost" id="btnClearFilters">Limpar</button>
+  </div>
+</header>
+
+<div class="pulse-wrap">
+  <div class="pulse-label"><span id="pulseLabel">—</span><span id="pulseTotal">0 atividades</span></div>
+  <div class="pulse-bar" id="pulseBar"></div>
+  <div class="pulse-legend" id="pulseLegend"></div>
+</div>
+
+<main class="board" id="board"></main>
+
+<footer class="foot">Dados salvos localmente no seu navegador · nenhum dado sai do seu dispositivo</footer>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">Nova atividade</h2>
+    <form id="taskForm">
+      <div class="field">
+        <label for="fTitle">Título</label>
+        <input type="text" id="fTitle" required maxlength="80" placeholder="Ex: Revisar relatório mensal">
+      </div>
+      <div class="field">
+        <label for="fDesc">Descrição</label>
+        <textarea id="fDesc" rows="3" maxlength="400" placeholder="Detalhes da atividade (opcional)"></textarea>
+      </div>
+      <div class="field">
+        <label for="fType">Tipo de atividade</label>
+        <input type="text" id="fType" list="typeList" maxlength="40" placeholder="Ex: Estudo, Exercício físico, Leitura...">
+        <datalist id="typeList"></datalist>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="fPriority">Prioridade</label>
+          <select id="fPriority">
+            <option value="baixa">Baixa</option>
+            <option value="media" selected>Média</option>
+            <option value="alta">Alta</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fDue">Vencimento</label>
+          <input type="date" id="fDue">
+        </div>
+      </div>
+      <div class="field">
+        <label for="fImageInput">Imagem da atividade (opcional)</label>
+        <input type="file" id="fImageInput" accept="image/*">
+        <div class="image-hint">Ideal para capas de leitura, fotos recebidas ou registros da atividade.</div>
+        <div class="image-preview-wrap" id="imagePreviewWrap" style="display:none;">
+          <img id="imagePreview" alt="Pré-visualização da imagem">
+          <button type="button" class="btn ghost" id="btnRemoveImage">Remover imagem</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="fColumn" id="columnFieldLabel">—</label>
+        <select id="fColumn"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn danger" id="btnDelete" style="display:none;">Excluir</button>
+        <button type="button" class="btn ghost" id="btnCancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="btnSave">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Report modal (full screen) -->
+<div class="report-overlay" id="reportOverlay">
+  <div class="report-modal">
+    <div class="report-head">
+      <div>
+        <h2>Relatório de Desempenho</h2>
+        <p class="report-sub">Panorama e métricas das suas atividades</p>
+      </div>
+      <div class="report-head-actions">
+        <button class="btn primary" id="btnGeneratePDF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          Gerar Relatório PDF
+        </button>
+        <button class="icon-btn" id="btnCloseReport" aria-label="Fechar relatório">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="report-body" id="reportBody">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <h3 class="report-section-title">Distribuição das atividades</h3>
+      <div class="report-charts">
+        <div class="chart-card"><canvas id="liveChartColumn"></canvas></div>
+        <div class="chart-card"><canvas id="liveChartPriority"></canvas></div>
+      </div>
+
+      <h3 class="report-section-title">Atividades por tipo</h3>
+      <div class="chart-card chart-single"><canvas id="liveChartType"></canvas></div>
+
+      <h3 class="report-section-title">Registros ao longo do tempo</h3>
+      <div class="chart-card chart-single"><canvas id="liveChartTimeline"></canvas></div>
+
+      <h3 class="report-section-title">Atividades atrasadas</h3>
+      <div class="overdue-section" id="overdueSection"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- canvases ocultos usados apenas para gerar as imagens dos gráficos do PDF -->
+<div style="position:fixed; left:-9999px; top:-9999px;">
+  <canvas id="chartColumn" width="500" height="320"></canvas>
+  <canvas id="chartPriority" width="500" height="320"></canvas>
+  <canvas id="chartType" width="700" height="280"></canvas>
+  <canvas id="chartTimeline" width="700" height="280"></canvas>
+</div>
+
+<!--
+  js/config-semana.js é a ÚNICA diferença real em relação a index.html
+  (define COLUMNS, STORAGE_KEY, APP_META e seedData para esta página).
+  Todo o restante do JS é compartilhado entre as duas páginas.
+  A ordem dos <script> importa: cada um depende dos anteriores.
+-->
+<script src="js/config-semana.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/dom.js"></script>
+<script src="js/images.js"></script>
+<script src="js/board.js"></script>
+<script src="js/dragdrop.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/report.js"></script>
+<script src="js/export.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,20 +1,21 @@
 /* =========================================================================
-   export.js
+   export.js  (COMPARTILHADO)
    Exportação de dados: CSV das atividades e o relatório completo em PDF
-   (resumo, gráficos, tabela e galeria de imagens).
-   Depende de: utils.js, storage.js, dom.js.
+   (resumo, gráficos, tabela e galeria de imagens). Título, nomes de
+   arquivo e o resumo textual vêm de APP_META; o restante é genérico.
+   Depende de: utils.js, storage.js, dom.js, config-*.js (COLUMNS, APP_META).
    ========================================================================= */
 "use strict";
 
 /* ---------- CSV export ---------- */
 els.btnCSV.addEventListener("click", function(){
   if(state.tasks.length === 0){ showToast("Não há atividades para exportar."); return; }
-  var statusLabel = {}; STATUSES.forEach(function(s){ statusLabel[s.key] = s.label; });
-  var header = ["ID","Titulo","Tipo","Descricao","Prioridade","Status","Vencimento","Criado em"];
+  var columnLabel = {}; COLUMNS.forEach(function(c){ columnLabel[c.key] = c.label; });
+  var header = ["ID","Titulo","Tipo","Descricao","Prioridade", APP_META.columnFieldLabel,"Vencimento","Criado em"];
   var rows = state.tasks.map(function(t){
     return [
       t.id, t.title, t.activityType || "", t.description || "", PRIORITY_LABEL[t.priority] || t.priority,
-      statusLabel[t.status] || t.status, t.dueDate || "",
+      columnLabel[t.column] || t.column, t.dueDate || "",
       new Date(t.createdAt).toLocaleString("pt-BR")
     ].map(csvEscape).join(",");
   });
@@ -22,7 +23,7 @@ els.btnCSV.addEventListener("click", function(){
   var blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
   var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
-  a.href = url; a.download = "atividades_" + todayStamp() + ".csv";
+  a.href = url; a.download = APP_META.csvFilePrefix + "_" + todayStamp() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
   showToast("CSV exportado.");
@@ -44,8 +45,8 @@ function generatePDF(){
 }
 
 function buildChartsAndPdf(){
-  var statusCounts = STATUSES.map(function(s){
-    return { label:s.label, hex:s.hex, count: state.tasks.filter(function(t){return t.status===s.key;}).length };
+  var columnCounts = COLUMNS.map(function(c){
+    return { label:c.label, hex:c.hex, count: state.tasks.filter(function(t){return t.column===c.key;}).length };
   });
   var priorityKeys = ["baixa","media","alta"];
   var priorityColors = {baixa:"#7C8798", media:"#F2B84B", alta:"#E0607A"};
@@ -53,14 +54,19 @@ function buildChartsAndPdf(){
     return { label:PRIORITY_LABEL[k], hex:priorityColors[k], count: state.tasks.filter(function(t){return t.priority===k;}).length };
   });
 
-  var ctx1 = document.getElementById("chartStatus").getContext("2d");
+  var ctx1 = document.getElementById("chartColumn").getContext("2d");
   var ctx2 = document.getElementById("chartPriority").getContext("2d");
 
   var chart1 = new Chart(ctx1, {
-    type:"doughnut",
-    data:{ labels: statusCounts.map(function(s){return s.label;}),
-           datasets:[{ data: statusCounts.map(function(s){return s.count;}), backgroundColor: statusCounts.map(function(s){return s.hex;}) }] },
-    options:{ animation:false, plugins:{ legend:{ position:"bottom", labels:{ font:{size:13}, color:"#222" } }, title:{ display:true, text:"Atividades por status", font:{size:15}, color:"#222" } } }
+    type: APP_META.distributionChartType,
+    data:{ labels: columnCounts.map(function(c){return c.label;}),
+           datasets:[{ data: columnCounts.map(function(c){return c.count;}), backgroundColor: columnCounts.map(function(c){return c.hex;}) }] },
+    options: APP_META.distributionChartType === "doughnut" ? {
+      animation:false, plugins:{ legend:{ position:"bottom", labels:{ font:{size:13}, color:"#222" } }, title:{ display:true, text:APP_META.distributionChartTitle, font:{size:15}, color:"#222" } }
+    } : {
+      animation:false, plugins:{ legend:{ display:false }, title:{ display:true, text:APP_META.distributionChartTitle, font:{size:15}, color:"#222" } },
+      scales:{ x:{ ticks:{ font:{size:9} } }, y:{ beginAtZero:true, ticks:{ precision:0 } } }
+    }
   });
 
   var chart2 = new Chart(ctx2, {
@@ -95,13 +101,13 @@ function buildChartsAndPdf(){
   setTimeout(function(){
     buildPdfDocument(
       chart1.toBase64Image(), chart2.toBase64Image(), chart3.toBase64Image(), chart4.toBase64Image(),
-      statusCounts, priorityCounts
+      columnCounts, priorityCounts
     );
     chart1.destroy(); chart2.destroy(); chart3.destroy(); chart4.destroy();
   }, 200);
 }
 
-function buildPdfDocument(img1, img2, img3, img4, statusCounts, priorityCounts){
+function buildPdfDocument(img1, img2, img3, img4, columnCounts, priorityCounts){
   var jsPDF = window.jspdf.jsPDF;
   var doc = new jsPDF({ unit:"pt", format:"a4" });
   var pageWidth = doc.internal.pageSize.getWidth();
@@ -109,7 +115,7 @@ function buildPdfDocument(img1, img2, img3, img4, statusCounts, priorityCounts){
   var y = 50;
 
   doc.setFont("helvetica","bold"); doc.setFontSize(20);
-  doc.text("Relatório de Atividades", margin, y);
+  doc.text(APP_META.pdfTitle, margin, y);
   y += 20;
   doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(90);
   var now = new Date();
@@ -118,22 +124,24 @@ function buildPdfDocument(img1, img2, img3, img4, statusCounts, priorityCounts){
 
   doc.setTextColor(30); doc.setFontSize(11);
   var total = state.tasks.length;
-  var concluidas = state.tasks.filter(function(t){return t.status==="concluida";}).length;
-  var canceladas = state.tasks.filter(function(t){return t.status==="cancelada";}).length;
-  var taxa = total ? Math.round((concluidas/total)*100) : 0;
-  var intro = "Este relatório apresenta um panorama consolidado das atividades registradas no Painel Diário, " +
-    "incluindo a distribuição por status, prioridade e tipo, a evolução dos registros ao longo do tempo, além da listagem completa dos itens cadastrados.";
-  var introLines = doc.splitTextToSize(intro, pageWidth - margin*2);
+  var introLines = doc.splitTextToSize(APP_META.pdfIntro, pageWidth - margin*2);
   doc.text(introLines, margin, y);
   y += introLines.length * 14 + 10;
 
   doc.setFont("helvetica","bold"); doc.setFontSize(12.5);
   doc.text("Resumo geral", margin, y); y += 16;
   doc.setFont("helvetica","normal"); doc.setFontSize(10.5);
-  var summaryLines = [
-    "Total de atividades: " + total,
-    "Concluídas: " + concluidas + "   ·   Canceladas: " + canceladas + "   ·   Taxa de conclusão: " + taxa + "%"
-  ];
+  var summaryLines = ["Total de atividades: " + total];
+
+  if(APP_META.completionColumnKey){
+    var concluidas = state.tasks.filter(function(t){return t.column===APP_META.completionColumnKey;}).length;
+    var canceladas = APP_META.cancelColumnKey ? state.tasks.filter(function(t){return t.column===APP_META.cancelColumnKey;}).length : 0;
+    var taxa = total ? Math.round((concluidas/total)*100) : 0;
+    summaryLines.push("Concluídas: " + concluidas + "   ·   Canceladas: " + canceladas + "   ·   Taxa de conclusão: " + taxa + "%");
+  } else {
+    var topEntry = columnCounts.reduce(function(best, c){ return (!best || c.count > best.count) ? c : best; }, null);
+    summaryLines.push("Coluna com mais atividades: " + (topEntry && topEntry.count > 0 ? topEntry.label + " (" + topEntry.count + ")" : "—"));
+  }
   summaryLines.forEach(function(line){ doc.text(line, margin, y); y += 15; });
   y += 8;
 
@@ -161,7 +169,7 @@ function buildPdfDocument(img1, img2, img3, img4, statusCounts, priorityCounts){
   doc.setFont("helvetica","bold"); doc.setFontSize(12.5); doc.setTextColor(20);
   doc.text("Lista de atividades", margin, y); y += 8;
 
-  var statusLabel = {}; STATUSES.forEach(function(s){ statusLabel[s.key] = s.label; });
+  var columnLabel = {}; COLUMNS.forEach(function(c){ columnLabel[c.key] = c.label; });
   var body = state.tasks
     .slice()
     .sort(function(a,b){ return a.createdAt - b.createdAt; })
@@ -169,7 +177,7 @@ function buildPdfDocument(img1, img2, img3, img4, statusCounts, priorityCounts){
       return [
         t.title,
         t.activityType && t.activityType.trim() ? t.activityType.trim() : "—",
-        statusLabel[t.status] || t.status,
+        columnLabel[t.column] || t.column,
         PRIORITY_LABEL[t.priority] || t.priority,
         t.dueDate ? formatDate(t.dueDate) : "—",
         t.description ? (t.description.length > 50 ? t.description.slice(0,47)+"..." : t.description) : "—"
@@ -179,7 +187,7 @@ function buildPdfDocument(img1, img2, img3, img4, statusCounts, priorityCounts){
   doc.autoTable({
     startY: y + 10,
     margin:{ left: margin, right: margin },
-    head:[["Título","Tipo","Status","Prioridade","Vencimento","Descrição"]],
+    head:[["Título","Tipo", APP_META.columnFieldLabel, "Prioridade","Vencimento","Descrição"]],
     body: body,
     styles:{ font:"helvetica", fontSize:9, cellPadding:5, overflow:"linebreak" },
     headStyles:{ fillColor:[26,29,36], textColor:255 },
@@ -189,7 +197,7 @@ function buildPdfDocument(img1, img2, img3, img4, statusCounts, priorityCounts){
   addImageGallery(doc, margin, pageWidth);
   stampFooters(doc, margin, pageWidth);
 
-  doc.save("relatorio-atividades_" + todayStamp() + ".pdf");
+  doc.save(APP_META.pdfFilePrefix + "_" + todayStamp() + ".pdf");
   showToast("Relatório PDF gerado.");
 }
 
@@ -208,7 +216,7 @@ function addImageGallery(doc, margin, pageWidth){
   doc.text("Imagens anexadas às atividades cadastradas no painel.", margin, y);
   y += 20;
 
-  var statusLabel = {}; STATUSES.forEach(function(s){ statusLabel[s.key] = s.label; });
+  var columnLabel = {}; COLUMNS.forEach(function(c){ columnLabel[c.key] = c.label; });
   var cols = 3;
   var gap = 14;
   var cellW = (pageWidth - margin*2 - gap*(cols-1)) / cols;
@@ -232,7 +240,7 @@ function addImageGallery(doc, margin, pageWidth){
     var titleLines = doc.splitTextToSize(t.title, cellW).slice(0,2);
     doc.text(titleLines, x, y + cellImgH + 11);
     doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(120);
-    doc.text(statusLabel[t.status] || t.status, x, y + cellImgH + 11 + titleLines.length*10);
+    doc.text(columnLabel[t.column] || t.column, x, y + cellImgH + 11 + titleLines.length*10);
 
     col++;
     if(col >= cols){ col = 0; x = margin; y += cellH + gap; }
@@ -246,7 +254,7 @@ function stampFooters(doc, margin, pageWidth){
   for(var i = 1; i <= totalPages; i++){
     doc.setPage(i);
     doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(140);
-    doc.text("Painel Diário — Relatório gerado automaticamente", margin, pageHeight - 20);
+    doc.text(APP_META.pdfBrand + " — Relatório gerado automaticamente", margin, pageHeight - 20);
     doc.text("Página " + i + " de " + totalPages, pageWidth - margin, pageHeight - 20, {align:"right"});
   }
 }
